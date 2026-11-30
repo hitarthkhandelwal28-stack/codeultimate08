@@ -223,18 +223,23 @@ async function newChat() {
 
 async function selectChat(id) {
   activeChatId = id;
-  const history = await api(`/api/chats/${id}/messages`);
   messagesEl.innerHTML = "";
-  if (!history.length) showWelcome();
-  else history.forEach(item => addMessage(item.role, item.content));
+  try {
+    const history = await api(`/api/chats/${id}/messages`);
+    if (!history.length) showWelcome();
+    else history.forEach(item => addMessage(item.role, item.content));
+  } catch (err) {
+    addMessage("assistant", `**Couldn't open this chat.** ${err.message}\n\nIf this is an older chat, its data may have been lost after the hosting service restarted. You can start a new chat.`);
+    toast("Chat could not be loaded: " + err.message);
+    return;
+  }
   scrollToBottom();                      // always land on newest when switching chats
   selectedUploads = [];
   $("uploadList").innerHTML = "";
-  await refreshFiles();
-  await loadAutomationMode();
+  try { await refreshFiles(); } catch (err) { toast("Project files could not load: " + err.message); }
+  try { await loadAutomationMode(); } catch (err) { toast("Automation settings could not load: " + err.message); }
   $("sidebar").classList.remove("open");
-  await loadChats();
-}
+  try { await loadChats(); } catch (err) { toast("Chat list refresh failed: " + err.message); }}
 
 async function refreshFiles() {
   if (!activeChatId) return;
@@ -894,7 +899,7 @@ codeLibraryOverlay.addEventListener("click", event => {
 document.addEventListener("keydown", event => {
   if (event.key === "Escape" && !codeLibraryOverlay.hidden) closeCodeLibrary();
 });
-/* ---------- Daily code spotlight ----------
+/* ---------- Daily code spotlight ---------- */
 async function initializeDailyCode() {
   const titleEl = $("dailyCodeTitle");
   const metaEl = $("dailyCodeMeta");
