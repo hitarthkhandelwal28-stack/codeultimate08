@@ -92,7 +92,23 @@
             </section>
           </div>
 
-          <div id="messages" class="messages">
+        </section>
+
+        <section id="dailyCodePanel" class="daily-code-panel panel" aria-label="Daily code spotlight">
+          <div class="daily-code-copy">
+            <div class="panel-title"><span class="title-symbol">✦</span> DAILY CODE SPOTLIGHT <span class="panel-live">● DAILY</span></div>
+            <h2 id="dailyCodeTitle">Loading today's coding challenge…</h2>
+            <p id="dailyCodeMeta">A fresh example idea every day, across your language library.</p>
+          </div>
+          <div class="daily-code-actions">
+            <label for="dailyCodeLanguage">LANGUAGE</label>
+            <select id="dailyCodeLanguage" aria-label="Daily code language"></select>
+            <button type="button" id="dailyCodeGenerate">GENERATE TODAY'S CODE</button>
+          </div>
+        </section>
+
+
+        <div id="messages" class="messages">
             <div class="welcome">
               <div class="welcome-mark">◇</div>
               <h1>Systems ready. What are we building?</h1>
