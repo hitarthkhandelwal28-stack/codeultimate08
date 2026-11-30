@@ -894,3 +894,44 @@ codeLibraryOverlay.addEventListener("click", event => {
 document.addEventListener("keydown", event => {
   if (event.key === "Escape" && !codeLibraryOverlay.hidden) closeCodeLibrary();
 });
+/* ---------- Daily code spotlight ----------
+async function initializeDailyCode() {
+  const titleEl = $("dailyCodeTitle");
+  const metaEl = $("dailyCodeMeta");
+  const languageSelect = $("dailyCodeLanguage");
+  const generateButton = $("dailyCodeGenerate");
+  try {
+    const catalog = codeLibraryCatalog || await api("/api/code-library");
+    codeLibraryCatalog = catalog;
+    if (!catalog.languages?.length || !catalog.recipes?.length) throw new Error("Library is empty");
+    languageSelect.innerHTML = "";
+    catalog.languages.forEach(language => {
+      const option = document.createElement("option");
+      option.value = language;
+      option.textContent = language;
+      languageSelect.appendChild(option);
+    });
+    const dayNumber = Math.floor(new Date(new Date().getFullYear(), new Date().getMonth(), new Date().getDate()).getTime() / 86400000);
+    const recipeIndex = ((dayNumber % catalog.recipes.length) + catalog.recipes.length) % catalog.recipes.length;
+    const languageIndex = dayNumber % catalog.languages.length;
+    const dailyRecipe = catalog.recipes[recipeIndex];
+    languageSelect.value = catalog.languages[languageIndex];
+    titleEl.textContent = dailyRecipe;
+    metaEl.textContent = "Today's featured recipe · " + new Date().toLocaleDateString(undefined, {weekday:"long", month:"long", day:"numeric"}) + " · " + catalog.recipes.length.toLocaleString() + " recipes in the library";
+    generateButton.addEventListener("click", async () => {
+      const language = languageSelect.value || catalog.languages[languageIndex];
+      const prompt = "Generate a complete, beginner-friendly " + language + " code example for today's CodeAI Daily Code topic: " + dailyRecipe + ". Include a short explanation, well-commented code, a sample input/output if relevant, and safe instructions to run it. Do not execute the code. Use a fenced code block.";
+      generateButton.disabled = true;
+      const originalText = generateButton.textContent;
+      generateButton.textContent = "GENERATING…";
+      try { await sendMessage(prompt); }
+      finally { generateButton.disabled = false; generateButton.textContent = originalText; }
+    });
+  } catch (error) {
+    titleEl.textContent = "Daily Code is temporarily unavailable";
+    metaEl.textContent = "Open the Code Library and try again later.";
+    generateButton.disabled = true;
+  }
+}
+initializeDailyCode();
+
