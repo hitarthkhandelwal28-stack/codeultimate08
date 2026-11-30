@@ -113,7 +113,7 @@ body.plugin-open{overflow:hidden}
 .auto-debug-button:disabled{opacity:.55;cursor:wait}
 @media(max-width:650px){.auto-debug-button{font-size:7px;padding:8px 6px}}
 
-/* ---------- Daily code spotlight on the main dashboard ----------
+/* ---------- Daily code spotlight on the main dashboard ---------- */
 .daily-code-panel{max-width:1120px;width:100%;margin:0 auto 12px;display:flex;align-items:center;justify-content:space-between;gap:18px;padding:14px 16px;border-color:rgba(0,220,190,.32);background:linear-gradient(100deg,rgba(4,27,42,.95),rgba(2,15,26,.92))}
 .daily-code-copy{min-width:0;flex:1}
 .daily-code-copy h2{margin:8px 0 5px;color:#e1f8ff;font-size:15px;font-weight:600;line-height:1.35}
