@@ -106,6 +106,23 @@
         </section>
 
 
+        <section id="localLocationPanel" class="local-location-panel panel" aria-label="Local location tool">
+          <div class="location-copy">
+            <div class="panel-title"><span class="title-symbol">⌖</span> MY LOCATION <span class="panel-live">● DEVICE-ONLY</span></div>
+            <h2>Location Snapshot</h2>
+            <p>Get your current coordinates on demand. Location is not sent to CodeAI or saved in history.</p>
+            <div id="locationStatus" class="location-status" role="status">Ready · Waiting for your request</div>
+            <div id="locationCoordinates" class="location-coordinates">Coordinates will appear here</div>
+            <small id="locationTimestamp" class="location-timestamp"></small>
+          </div>
+          <div class="location-actions">
+            <button id="getLocationButton" type="button">GET MY LOCATION</button>
+            <button id="copyLocationButton" type="button" disabled>COPY COORDINATES</button>
+            <a id="openMapButton" href="#" target="_blank" rel="noopener noreferrer" aria-disabled="true">OPEN MAP</a>
+          </div>
+          <p class="location-privacy">Permission is requested only when you press Get My Location. This tool takes one snapshot; it does not continuously track.</p>
+        </section>
+
         <div id="messages" class="messages">
             <div class="welcome">
               <div class="welcome-mark">◇</div>
