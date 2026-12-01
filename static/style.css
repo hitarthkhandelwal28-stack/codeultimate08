@@ -124,3 +124,17 @@ body.plugin-open{overflow:hidden}
 .daily-code-actions button{padding:9px 11px;border:1px solid rgba(0,220,180,.42);background:rgba(0,175,140,.15);color:#a8ffe9;font:8px Orbitron,sans-serif;letter-spacing:.05em;cursor:pointer}
 .daily-code-actions button:disabled{opacity:.5;cursor:wait}
 @media(max-width:650px){.daily-code-panel{align-items:flex-start;flex-direction:column;gap:12px;padding:12px}.daily-code-copy h2{font-size:13px}.daily-code-actions{width:100%}.daily-code-actions select{flex:1;min-width:0}.daily-code-actions button{width:100%}}
+
+/* ---------- local location snapshot panel ---------- */
+.local-location-panel{max-width:1120px;width:100%;margin:0 auto 12px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:14px;align-items:center}
+.location-copy h2{font-family:Orbitron,sans-serif;font-size:17px;letter-spacing:.08em;color:#e5faff;margin:12px 0 6px}
+.location-copy p{font-size:12px;color:var(--muted);margin:0;max-width:600px}
+.location-status{margin-top:12px;color:#78dfff;font-size:11px}
+.location-coordinates{font-family:monospace;font-size:15px;color:var(--cyan);margin-top:7px;word-break:break-word}
+.location-timestamp{display:block;color:var(--muted);font-size:10px;margin-top:5px}
+.location-actions{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}
+.location-actions button,.location-actions a{border:1px solid var(--line2);background:rgba(0,138,255,.09);color:#bceeff;padding:10px 12px;font-family:Orbitron,sans-serif;font-size:8px;letter-spacing:.08em;text-decoration:none}
+.location-actions button:hover:not(:disabled),.location-actions a:hover:not([aria-disabled="true"]){background:rgba(0,174,255,.2);border-color:var(--cyan)}
+.location-actions button:disabled,.location-actions a[aria-disabled="true"]{opacity:.35;cursor:not-allowed}
+.location-privacy{grid-column:1/-1;margin:0;color:#678ca7;font-size:10px}
+@media(max-width:760px){.local-location-panel{grid-template-columns:1fr}.location-actions{justify-content:flex-start}.location-actions button,.location-actions a{flex:1;text-align:center}}
