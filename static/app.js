@@ -940,3 +940,77 @@ async function initializeDailyCode() {
 }
 initializeDailyCode();
 
+
+/* ---------- on-demand local location snapshot ---------- */
+(() => {
+  const getButton = $("getLocationButton");
+  const copyButton = $("copyLocationButton");
+  const mapButton = $("openMapButton");
+  const status = $("locationStatus");
+  const coords = $("locationCoordinates");
+  const stamp = $("locationTimestamp");
+  let latest = null;
+
+  if (!getButton || !navigator.geolocation) {
+    if (status) status.textContent = "Geolocation is unavailable in this browser.";
+    if (getButton) getButton.disabled = true;
+    return;
+  }
+
+  getButton.addEventListener("click", () => {
+    latest = null;
+    copyButton.disabled = true;
+    mapButton.href = "#";
+    mapButton.setAttribute("aria-disabled", "true");
+    coords.textContent = "Requesting permission…";
+    stamp.textContent = "";
+    status.textContent = "Waiting for device location";
+    getButton.disabled = true;
+    getButton.textContent = "LOCATING…";
+
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        latest = {
+          latitude: position.coords.latitude,
+          longitude: position.coords.longitude,
+          accuracy: position.coords.accuracy
+        };
+        coords.textContent = latest.latitude.toFixed(6) + ", " + latest.longitude.toFixed(6);
+        stamp.textContent = "Updated " + new Date(position.timestamp).toLocaleString() +
+          " · Accuracy ±" + Math.round(latest.accuracy) + " m";
+        status.textContent = "Location received on this device";
+        copyButton.disabled = false;
+        mapButton.href = "https://www.openstreetmap.org/?mlat=" + encodeURIComponent(latest.latitude) +
+          "&mlon=" + encodeURIComponent(latest.longitude) + "#map=16/" + latest.latitude + "/" + latest.longitude;
+        mapButton.setAttribute("aria-disabled", "false");
+      },
+      (error) => {
+        const messages = {
+          1: "Permission denied. Allow location access in your browser settings.",
+          2: "Device location is unavailable. Check GPS/location settings.",
+          3: "Location request timed out. Try again."
+        };
+        status.textContent = messages[error.code] || "Could not get location.";
+        coords.textContent = "No coordinates available";
+        stamp.textContent = "";
+        toast(status.textContent);
+      },
+      { enableHighAccuracy: true, maximumAge: 10000, timeout: 15000 }
+    );
+
+    const restoreButton = () => { getButton.disabled = false; getButton.textContent = "GET MY LOCATION"; };
+    // Re-enable after the request's maximum timeout, including error callbacks.
+    window.setTimeout(restoreButton, 16000);
+  });
+
+  copyButton.addEventListener("click", async () => {
+    if (!latest) return;
+    const text = latest.latitude.toFixed(6) + ", " + latest.longitude.toFixed(6);
+    try {
+      await navigator.clipboard.writeText(text);
+      toast("Coordinates copied");
+    } catch {
+      toast("Clipboard access unavailable");
+    }
+  });
+})();
