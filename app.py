@@ -12,10 +12,10 @@ import sqlite3
 import zipfile
 
 from dotenv import load_dotenv
-from flask import Flask, jsonify, render_template, request, send_file
+from flask import Flask, Response, jsonify, render_template, request, send_file, stream_with_context
 from werkzeug.utils import secure_filename
 
-from ai_engine import ask_codeai, generate_project, plan_automation
+from ai_engine import ask_codeai, stream_codeai, generate_project, plan_automation
 from project_manager import (
     safe_write_project_files, list_project_files, read_project_file,
     read_all_project_files, validate_relative_path, make_project_zip
@@ -399,6 +399,72 @@ def chat():
             (chat_id, "assistant", answer, now())
         )
     return jsonify({"reply": answer})
+
+
+@app.post("/api/chat/stream")
+def chat_stream():
+    if not same_origin_or_no_origin():
+        return json_error("Cross-origin request rejected", 403)
+    if not allow_request("chat", 20, 60):
+        return json_error("Too many AI requests. Please wait a moment.", 429)
+    data = request_data()
+    if data is None:
+        return json_error("Send the request as JSON", 400)
+
+    chat_id = str(data.get("chat_id", ""))
+    message = str(data.get("message", "")).strip()
+    if not chat_exists(chat_id):
+        return json_error("Create or select a chat first", 404)
+    if not message:
+        return json_error("Message cannot be empty", 400)
+    if len(message) > 12000:
+        return json_error("Message is too long (12,000 characters maximum)", 400)
+
+    timestamp = now()
+    with db() as conn:
+        conn.execute(
+            "INSERT INTO messages(chat_id,role,content,created_at) VALUES(?,?,?,?)",
+            (chat_id, "user", message, timestamp)
+        )
+        previous = conn.execute(
+            "SELECT role,content FROM messages WHERE chat_id=? ORDER BY id DESC LIMIT 16",
+            (chat_id,)
+        ).fetchall()
+        conn.execute(
+            "UPDATE chats SET updated_at=?, title=CASE WHEN title='New chat' THEN ? ELSE title END WHERE id=?",
+            (timestamp, message[:48], chat_id)
+        )
+
+    history = [{"role": row["role"], "content": row["content"]} for row in reversed(previous)]
+
+    @stream_with_context
+    def generate():
+        collected = []
+        try:
+            for piece in stream_codeai(history, get_chat_upload_context(chat_id)):
+                collected.append(piece)
+                yield piece
+            answer = "".join(collected)
+            if not answer:
+                answer = "The AI returned an empty response. Please try again."
+                yield answer
+        except Exception:
+            logger.exception("AI provider streaming request failed")
+            answer = "".join(collected)
+            if not answer:
+                answer = "The AI service is temporarily unavailable. Check the OpenRouter model ID, API key, credits, and server logs."
+                yield answer
+        with db() as conn:
+            conn.execute(
+                "INSERT INTO messages(chat_id,role,content,created_at) VALUES(?,?,?,?)",
+                (chat_id, "assistant", answer, now())
+            )
+
+    return Response(
+        generate(),
+        mimetype="text/plain; charset=utf-8",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"}
+    )
 
 
 @app.post("/api/projects/generate")
