@@ -383,6 +383,42 @@ async function generateRequestedFile(message) {
   }
 }
 
+async function streamChatReply(message) {
+  const response = await fetch("/api/chat/stream", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ chat_id: activeChatId, message })
+  });
+  if (!response.ok) {
+    const raw = await response.text();
+    let detail = raw;
+    try { detail = JSON.parse(raw).error || raw; } catch {}
+    throw new Error(detail || `Request failed (HTTP ${response.status})`);
+  }
+  if (!response.body) throw new Error("Streaming is not supported by this browser.");
+
+  addMessage("assistant", "");
+  const row = messagesEl.lastElementChild;
+  const bubble = row.querySelector(".bubble");
+  const actions = row.querySelector(".message-actions");
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let reply = "";
+
+  while (true) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    reply += decoder.decode(value, { stream: true });
+    renderMarkdown(bubble, reply);
+    addCodeCopyButtons(bubble);
+    followOutput();
+  }
+  reply += decoder.decode();
+  renderMarkdown(bubble, reply);
+  addCodeCopyButtons(bubble);
+  actions.replaceChildren(makeCopyButton(reply, "Copy AI response"));
+}
+
 async function sendMessage(message) {
   if (!activeChatId) await newChat();
   autoFollow = true;
@@ -393,12 +429,7 @@ async function sendMessage(message) {
     if (isFileCreationRequest(message)) {
       await generateRequestedFile(message);
     } else {
-      const result = await api("/api/chat", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ chat_id: activeChatId, message })
-      });
-      addMessage("assistant", result.reply);
+      await streamChatReply(message);
       await loadChats();
     }
   } catch (err) {
