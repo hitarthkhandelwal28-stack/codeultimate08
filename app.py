@@ -46,7 +46,7 @@ app.config.update(
     SECRET_KEY=os.getenv("FLASK_SECRET_KEY") or os.urandom(32).hex(),
     SESSION_COOKIE_HTTPONLY=True,
     SESSION_COOKIE_SAMESITE="Lax",
-    SESSION_COOKIE_SECURE=os.getenv("COOKIE_SECURE", "true").lower() == "true",
+    SESSION_COOKIE_SECURE=os.getenv("COOKIE_SECURE", "true" if os.getenv("RENDER") == "true" else "false").lower() == "true",
     PERMANENT_SESSION_LIFETIME=timedelta(days=14),
     JSON_SORT_KEYS=False,
 )
@@ -342,6 +342,8 @@ def auth_login():
 
 @app.post("/api/auth/logout")
 def auth_logout():
+    if not same_origin_or_no_origin():
+        return json_error("Cross-origin request rejected", 403)
     session.clear()
     return jsonify({"authenticated": False})
 
