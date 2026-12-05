@@ -348,6 +348,8 @@ def auth_logout():
 
 @app.get("/")
 def home():
+    if not session.get("user_id"):
+        return render_template("login.html")
     return render_template("index.html")
 
 
