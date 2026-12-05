@@ -85,9 +85,6 @@ def init_db():
             password_hash TEXT NOT NULL,
             created_at TEXT NOT NULL
         );
-        ALTER TABLE chats ADD COLUMN owner_id INTEGER REFERENCES users(id);
-        CREATE INDEX IF NOT EXISTS idx_chats_owner_updated
-            ON chats(owner_id, updated_at DESC);
         CREATE TABLE IF NOT EXISTS messages (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             chat_id TEXT NOT NULL,
@@ -136,6 +133,12 @@ def init_db():
         CREATE INDEX IF NOT EXISTS idx_automation_tasks_chat
             ON automation_tasks(chat_id, created_at);
         """)
+        chat_columns = {row["name"] for row in conn.execute("PRAGMA table_info(chats)")}
+        if "owner_id" not in chat_columns:
+            conn.execute("ALTER TABLE chats ADD COLUMN owner_id INTEGER REFERENCES users(id)")
+        conn.execute(
+            "CREATE INDEX IF NOT EXISTS idx_chats_owner_updated ON chats(owner_id, updated_at DESC)"
+        )
 
 
 def now():
