@@ -99,3 +99,22 @@ def test_request_retries_credit_budget_with_smaller_token_limit(monkeypatch):
 
     assert answer == "Working answer"
     assert budgets == [7000, 3500]
+
+
+def test_stream_rejects_truncated_output(monkeypatch):
+    class FakeResponse:
+        ok = True
+        status_code = 200
+
+        def iter_lines(self, decode_unicode=True):
+            yield 'data: {"choices":[{"delta":{"content":"unfinished"},"finish_reason":null}]}'
+            yield 'data: {"choices":[{"delta":{"content":""},"finish_reason":"length"}]}'
+            yield "data: [DONE]"
+
+        def close(self):
+            pass
+
+    monkeypatch.setattr(ai_engine, "_post_openrouter", lambda *args, **kwargs: FakeResponse())
+    import pytest
+    with pytest.raises(RuntimeError, match="output-token limit"):
+        list(ai_engine.stream_codeai([{"role": "user", "content": "Write code"}]))
