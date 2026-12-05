@@ -448,11 +448,16 @@ def chat_stream():
             if not answer:
                 answer = "The AI returned an empty response. Please try again."
                 yield answer
-        except Exception:
+        except Exception as exc:
             logger.exception("AI provider streaming request failed")
-            answer = "".join(collected)
-            if not answer:
-                answer = "The AI service is temporarily unavailable. Check the OpenRouter model ID, API key, credits, and server logs."
+            detail = str(exc).strip()[:500] or "Unknown provider error"
+            if collected:
+                warning = "\n\n---\n**Generation interrupted:** " + detail
+                collected.append(warning)
+                yield warning
+                answer = "".join(collected)
+            else:
+                answer = "**AI request failed:** " + detail
                 yield answer
         with db() as conn:
             conn.execute(

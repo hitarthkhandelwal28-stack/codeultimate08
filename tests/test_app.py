@@ -86,3 +86,40 @@ def test_security_headers_are_present(client):
     assert response.headers["X-Content-Type-Options"] == "nosniff"
     assert response.headers["X-Frame-Options"] == "DENY"
     assert response.headers["Referrer-Policy"] == "strict-origin-when-cross-origin"
+
+
+def test_stream_chat_shows_provider_error_to_user(client, monkeypatch):
+    created = client.post("/api/chats")
+    chat_id = created.get_json()["id"]
+
+    def failed_stream(*args, **kwargs):
+        raise RuntimeError("OpenRouter returned HTTP 402: insufficient credits")
+
+    monkeypatch.setattr(app_module, "stream_codeai", failed_stream)
+    response = client.post("/api/chat/stream", json={
+        "chat_id": chat_id, "message": "Explain Python"
+    })
+
+    body = response.get_data(as_text=True)
+    assert response.status_code == 200
+    assert "OpenRouter returned HTTP 402" in body
+    assert "insufficient credits" in body
+
+
+def test_stream_chat_marks_partial_answer_as_interrupted(client, monkeypatch):
+    created = client.post("/api/chats")
+    chat_id = created.get_json()["id"]
+
+    def partial_stream(*args, **kwargs):
+        yield "Partial answer"
+        raise RuntimeError("Provider disconnected")
+
+    monkeypatch.setattr(app_module, "stream_codeai", partial_stream)
+    response = client.post("/api/chat/stream", json={
+        "chat_id": chat_id, "message": "Explain Python"
+    })
+
+    body = response.get_data(as_text=True)
+    assert "Partial answer" in body
+    assert "Generation interrupted" in body
+    assert "Provider disconnected" in body
