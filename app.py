@@ -452,7 +452,7 @@ def chat_stream():
             logger.exception("AI provider streaming request failed")
             detail = str(exc).strip()[:500] or "Unknown provider error"
             if collected:
-                warning = "\\n\\n---\\n**Generation interrupted:** " + detail
+                warning = "\n\n---\n**Generation interrupted:** " + detail
                 collected.append(warning)
                 yield warning
                 answer = "".join(collected)
