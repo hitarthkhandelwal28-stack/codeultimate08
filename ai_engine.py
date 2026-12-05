@@ -276,9 +276,9 @@ def stream_codeai(history, upload_context=""):
             if content:
                 saw_content = True
                 yield content
+        if finish_reason == "length":
+            raise RuntimeError("The model reached its output-token limit. The answer may be incomplete; increase OPENROUTER_MAX_TOKENS or shorten the prompt.")
         if not saw_content:
-            if finish_reason == "length":
-                raise RuntimeError("The model used its output-token limit before producing an answer. Increase OPENROUTER_MAX_TOKENS or choose a model with a smaller reasoning budget.")
             raise RuntimeError("OpenRouter finished without sending answer text. Check model availability, credits, and generation limits.")
     finally:
         response.close()
