@@ -44,6 +44,7 @@
         <div class="top-actions">
           <div class="clock"><strong id="clockTime">--:--</strong><span id="clockDate">SYSTEM TIME</span></div>
           <button id="downloadZip" class="secondary-button" disabled>↓ <span>EXPORT ZIP</span></button>
+          <button id="logoutButton" class="secondary-button" type="button">SIGN OUT</button>
         </div>
       </header>
 
@@ -236,6 +237,15 @@
       };
       update(); setInterval(update, 30000);
     })();
+  </script>
+  <script>
+    document.getElementById("logoutButton").addEventListener("click", async () => {
+      try {
+        const response = await fetch("/api/auth/logout", {method:"POST"});
+        if (!response.ok) throw new Error("Sign out failed");
+        location.replace("/");
+      } catch (error) { alert(error.message); }
+    });
   </script>
   <script src="{{ url_for('static', filename='app.js') }}"></script>
 </body>

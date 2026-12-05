@@ -13,6 +13,7 @@ import zipfile
 
 from dotenv import load_dotenv
 from flask import Flask, Response, jsonify, render_template, request, send_file, stream_with_context
+from flask import session
 from werkzeug.utils import secure_filename
 
 from ai_engine import ask_codeai, stream_codeai, generate_project, plan_automation
@@ -43,6 +44,10 @@ app = Flask(__name__, static_folder=str(BASE_DIR / "static"), static_url_path="/
 app.config.update(
     MAX_CONTENT_LENGTH=MAX_UPLOAD_MB * 1024 * 1024,
     SECRET_KEY=os.getenv("FLASK_SECRET_KEY") or os.urandom(32).hex(),
+    SESSION_COOKIE_HTTPONLY=True,
+    SESSION_COOKIE_SAMESITE="Lax",
+    SESSION_COOKIE_SECURE=os.getenv("COOKIE_SECURE", "true" if os.getenv("RENDER") == "true" else "false").lower() == "true",
+    PERMANENT_SESSION_LIFETIME=timedelta(days=14),
     JSON_SORT_KEYS=False,
 )
 DB_PATH = Path(os.getenv("DATABASE_PATH", str(DB_DIR / "codeai.db")))
@@ -73,6 +78,12 @@ def init_db():
             title TEXT NOT NULL,
             created_at TEXT NOT NULL,
             updated_at TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS users (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            email TEXT NOT NULL UNIQUE COLLATE NOCASE,
+            password_hash TEXT NOT NULL,
+            created_at TEXT NOT NULL
         );
         CREATE TABLE IF NOT EXISTS messages (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -122,6 +133,12 @@ def init_db():
         CREATE INDEX IF NOT EXISTS idx_automation_tasks_chat
             ON automation_tasks(chat_id, created_at);
         """)
+        chat_columns = {row["name"] for row in conn.execute("PRAGMA table_info(chats)")}
+        if "owner_id" not in chat_columns:
+            conn.execute("ALTER TABLE chats ADD COLUMN owner_id INTEGER REFERENCES users(id)")
+        conn.execute(
+            "CREATE INDEX IF NOT EXISTS idx_chats_owner_updated ON chats(owner_id, updated_at DESC)"
+        )
 
 
 def now():
@@ -214,8 +231,127 @@ def add_security_headers(response):
     return response
 
 
+@app.before_request
+def require_account_and_scope_chats():
+    if not request.path.startswith("/api/"):
+        return None
+    public = {"/api/auth/me", "/api/auth/register", "/api/auth/login", "/api/auth/logout",
+              "/api/contact", "/api/code-library"}
+    if request.path in public or request.path == "/healthz":
+        return None
+    if request.method in {"POST", "PUT", "PATCH", "DELETE"}:
+        origin = request.headers.get("Origin")
+        if origin:
+            try:
+                if urlsplit(origin).netloc.lower() != request.host.lower():
+                    return json_error("Cross-origin request rejected", 403)
+            except ValueError:
+                return json_error("Invalid request origin", 403)
+    user_id = session.get("user_id")
+    if not user_id:
+        return json_error("Sign in required", 401)
+    if request.path == "/api/chats" and request.method == "GET":
+        return None
+    chat_id = request.view_args.get("chat_id") if request.view_args else None
+    if not chat_id and request.method in {"POST", "PUT", "PATCH", "DELETE"}:
+        data = request.get_json(silent=True)
+        if isinstance(data, dict):
+            chat_id = data.get("chat_id")
+    if not chat_id:
+        chat_id = request.args.get("chat_id")
+    if request.path == "/api/chats" and request.method == "POST":
+        return None
+    if chat_id:
+        with db() as conn:
+            owned = conn.execute(
+                "SELECT 1 FROM chats WHERE id=? AND owner_id=?", (str(chat_id), user_id)
+            ).fetchone()
+        if not owned:
+            return json_error("Chat not found", 404)
+    return None
+
+
+@app.get("/api/auth/me")
+def auth_me():
+    user_id = session.get("user_id")
+    if not user_id:
+        return jsonify({"authenticated": False})
+    with db() as conn:
+        user = conn.execute("SELECT id,email FROM users WHERE id=?", (user_id,)).fetchone()
+    if not user:
+        session.clear()
+        return jsonify({"authenticated": False})
+    return jsonify({"authenticated": True, "user": {"id": user["id"], "email": user["email"]}})
+
+
+@app.post("/api/auth/register")
+def auth_register():
+    if not same_origin_or_no_origin():
+        return json_error("Cross-origin request rejected", 403)
+    if not allow_request("auth-register", 5, 3600):
+        return json_error("Too many registration attempts. Try again later.", 429)
+    data = request_data()
+    if data is None:
+        return json_error("Send the request as JSON", 400)
+    email = str(data.get("email", "")).strip().lower()
+    password = str(data.get("password", ""))
+    if not EMAIL_RE.fullmatch(email) or len(email) > 254:
+        return json_error("Enter a valid email address", 400)
+    if len(password) < 12 or len(password) > 128:
+        return json_error("Password must be 12–128 characters", 400)
+    from werkzeug.security import generate_password_hash
+    try:
+        with db() as conn:
+            cursor = conn.execute(
+                "INSERT INTO users(email,password_hash,created_at) VALUES(?,?,?)",
+                (email, generate_password_hash(password, method="scrypt"), now())
+            )
+            user_id = cursor.lastrowid
+    except sqlite3.IntegrityError:
+        return json_error("An account with that email already exists", 409)
+    session.clear()
+    session["user_id"] = user_id
+    session.permanent = True
+    return jsonify({"authenticated": True, "user": {"id": user_id, "email": email}}), 201
+
+
+@app.post("/api/auth/login")
+def auth_login():
+    if not same_origin_or_no_origin():
+        return json_error("Cross-origin request rejected", 403)
+    if not allow_request("auth-login", 10, 900):
+        return json_error("Too many sign-in attempts. Try again later.", 429)
+    data = request_data()
+    if data is None:
+        return json_error("Send the request as JSON", 400)
+    email = str(data.get("email", "")).strip().lower()
+    password = str(data.get("password", ""))
+    from werkzeug.security import check_password_hash
+    with db() as conn:
+        user = conn.execute(
+            "SELECT id,email,password_hash FROM users WHERE email=? COLLATE NOCASE",
+            (email,)
+        ).fetchone()
+    if not user or not check_password_hash(user["password_hash"], password):
+        return json_error("Email or password is incorrect", 401)
+    session.clear()
+    session["user_id"] = user["id"]
+    session.permanent = True
+    return jsonify({"authenticated": True, "user": {"id": user["id"], "email": user["email"]}})
+
+
+@app.post("/api/auth/logout")
+def auth_logout():
+    if not same_origin_or_no_origin():
+        return json_error("Cross-origin request rejected", 403)
+    session.clear()
+    return jsonify({"authenticated": False})
+
+
 @app.get("/")
 def home():
+    if not session.get("user_id"):
+        return render_template("login.html")
     return render_template("index.html")
 
 
@@ -280,7 +416,8 @@ def submit_contact():
 def get_chats():
     with db() as conn:
         rows = conn.execute(
-            "SELECT id, title, created_at, updated_at FROM chats ORDER BY updated_at DESC"
+            "SELECT id, title, created_at, updated_at FROM chats WHERE owner_id=? ORDER BY updated_at DESC",
+            (session["user_id"],)
         ).fetchall()
     return jsonify([dict(row) for row in rows])
 
@@ -293,8 +430,8 @@ def create_chat():
     timestamp = now()
     with db() as conn:
         conn.execute(
-            "INSERT INTO chats(id,title,created_at,updated_at) VALUES(?,?,?,?)",
-            (chat_id, "New chat", timestamp, timestamp)
+            "INSERT INTO chats(id,title,created_at,updated_at,owner_id) VALUES(?,?,?,?,?)",
+            (chat_id, "New chat", timestamp, timestamp, session["user_id"])
         )
     return jsonify({"id": chat_id, "title": "New chat"}), 201
 
