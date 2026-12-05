@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#020914">
+  <title>Account Access | CodeAI Ultimate</title>
+  <style>
+    *{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;background:radial-gradient(circle at 50% 0,#102c4b,#020914 65%);color:#eaf4ff;font-family:Inter,Segoe UI,Arial,sans-serif;padding:22px}
+    .card{width:min(100%,430px);padding:32px;border:1px solid #24435e;border-radius:20px;background:rgba(5,17,31,.94);box-shadow:0 24px 80px #0008}
+    .eyebrow{color:#70c9ff;font-size:11px;letter-spacing:3px}.brand{font-size:25px;font-weight:800;margin:10px 0 5px}.sub{color:#9cb1c6;font-size:13px;margin:0 0 26px}
+    .tabs{display:flex;gap:8px;margin-bottom:20px}.tabs button{flex:1;padding:11px;border:1px solid #29445e;border-radius:9px;background:#0b1d30;color:#b9cce0;cursor:pointer}.tabs button[aria-pressed=true]{background:#123b5b;color:white;border-color:#45b9ff}
+    label{display:block;color:#a9bfd3;font-size:12px;margin:15px 0 7px}input{width:100%;padding:13px;border-radius:9px;border:1px solid #29445e;background:#061322;color:white;font-size:15px;outline:none}input:focus{border-color:#45b9ff}
+    .submit{width:100%;margin-top:22px;padding:14px;border:0;border-radius:9px;background:linear-gradient(90deg,#087eb7,#2465d6);color:white;font-weight:700;cursor:pointer}.message{min-height:20px;margin:14px 0 0;color:#ffb2a8;font-size:13px}.fine{margin-top:22px;color:#839bb1;font-size:11px;line-height:1.6}
+  </style>
+</head>
+<body>
+  <main class="card">
+    <div class="eyebrow">CODEAI ULTIMATE · SECURE ACCESS</div>
+    <div class="brand">J.A.R.V.I.S.</div>
+    <p class="sub">Sign in to access your private coding workspace.</p>
+    <div class="tabs">
+      <button id="loginTab" type="button" aria-pressed="true">Sign in</button>
+      <button id="registerTab" type="button" aria-pressed="false">Create account</button>
+    </div>
+    <form id="authForm">
+      <label for="email">EMAIL ADDRESS</label>
+      <input id="email" type="email" autocomplete="email" maxlength="254" required>
+      <label for="password">PASSWORD</label>
+      <input id="password" type="password" autocomplete="current-password" minlength="12" maxlength="128" required>
+      <button class="submit" id="submitButton" type="submit">SIGN IN</button>
+      <p class="message" id="message" role="alert"></p>
+    </form>
+    <p class="fine">Use a unique password of at least 12 characters. This first release does not yet provide email verification or password recovery. Do not reuse a password from another service.</p>
+  </main>
+  <script>
+    (() => {
+      let mode = "login";
+      const $ = id => document.getElementById(id);
+      const setMode = next => {
+        mode = next;
+        $("loginTab").setAttribute("aria-pressed", String(mode === "login"));
+        $("registerTab").setAttribute("aria-pressed", String(mode === "register"));
+        $("submitButton").textContent = mode === "login" ? "SIGN IN" : "CREATE ACCOUNT";
+        $("password").autocomplete = mode === "login" ? "current-password" : "new-password";
+        $("message").textContent = mode === "register" ? "Password must contain at least 12 characters." : "";
+      };
+      $("loginTab").addEventListener("click", () => setMode("login"));
+      $("registerTab").addEventListener("click", () => setMode("register"));
+      $("authForm").addEventListener("submit", async event => {
+        event.preventDefault();
+        const button = $("submitButton");
+        button.disabled = true;
+        $("message").textContent = "Please wait…";
+        try {
+          const response = await fetch("/api/auth/" + mode, {
+            method: "POST", headers: {"Content-Type":"application/json"},
+            body: JSON.stringify({email:$("email").value.trim(),password:$("password").value})
+          });
+          const data = await response.json();
+          if (!response.ok) throw new Error(data.error || "Could not authenticate.");
+          location.replace("/");
+        } catch (error) {
+          $("message").textContent = error.message;
+        } finally { button.disabled = false; }
+      });
+    })();
+  </script>
+</body>
+</html>
